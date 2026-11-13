@@ -11,16 +11,16 @@ from user_service.schemas.review import (
     ReviewReplyCreate,
     ReviewReplyOut
 )
-from user_service.schemas.file import FileOut
+from storage.schemas.file import FileOut
 from user_service.service.review import ReviewService
-from user_service.service.file import FileFacade
+from user_service.service.file import FileReviewFacade
 from user_service.service.user import get_current_user
 
 
 router = APIRouter(prefix="/reviews")
 
-def get_file_facade(db: Annotated[AsyncSession, Depends(get_db)]) -> FileFacade:
-    return FileFacade(db)
+def get_file_facade(db: Annotated[AsyncSession, Depends(get_db)]) -> FileReviewFacade:
+    return FileReviewFacade(db)
 
 def get_review_service(db: Annotated[AsyncSession, Depends(get_db)]) -> ReviewService:
     return ReviewService(db)
@@ -66,7 +66,7 @@ async def attach_media_to_review(
     review_id: uuid.UUID,
     file: Annotated[UploadFile, FastAPIFile(...)],
     current_user: Annotated[User, Depends(get_current_user)],
-    file_facade: Annotated[FileFacade, Depends(get_file_facade)],
+    file_facade: Annotated[FileReviewFacade, Depends(get_file_facade)],
 ):
     return await file_facade.upload_review_media(
         owner_id=current_user.id,
@@ -82,6 +82,6 @@ async def attach_media_to_review(
 )
 async def get_review_media(
     review_id: uuid.UUID,
-    file_facade: Annotated[FileFacade, Depends(get_file_facade)],
+    file_facade: Annotated[FileReviewFacade, Depends(get_file_facade)],
 ):
     return await file_facade.get_review_attachments(review_id)

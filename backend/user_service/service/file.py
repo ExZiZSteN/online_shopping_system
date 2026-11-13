@@ -4,107 +4,17 @@ from pathlib import Path
 from typing import List, Optional
 
 from minio import Minio
-import aiofiles
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from storage.file_validator import FileValidatorReview
+from storage.minio import MinioStorageSubSystem
 from user_service.models.file import File
 from user_service.models.reviews import Review
 
 
-
-class FileValidator:
-    """Подсистема валидации формата, размера и лимитов прикрепляемых файлов"""
-
-
-    ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
-    ALLOWED_VIDEO_TYPES = {"video/mp4", "video/webm", "video/quicktime"}
-    MAX_FILE_SIZE = 20*1024*1024 # 20 MB
-    MAX_FILES_PER_REVIEW = 5
-
-    @classmethod
-    def validate_media_type(cls, file: UploadFile) -> str:
-        content_type = file.content_type
-        if content_type in cls.ALLOWED_IMAGE_TYPES:
-            return "image"
-        if content_type in cls.ALLOWED_VIDEO_TYPES:
-            return "video"
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Недопустимый формат файла. " \
-            "Разрешены только фото (JPEG, PNG, WEBP) и ведео (MP4, WEBM, MOV)"
-        )
-
-    @classmethod
-    def validate_file_size(cls, size_in_bytes: int) -> None:
-        if size_in_bytes > cls.MAX_FILE_SIZE:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Размер файла превышает максимально допустимый ({cls.MAX_FILE_SIZE // (1024 * 1024)} МБ)"
-            )
-
-
-class MinioStorageSubSystem:
-    """Подсистема взаимодействия с MinIO"""
-
-    def __init__(self) -> None:
-        self.endpoint = os.getenv("MINIO_ENDPOINT")
-        self.access_key= os.getenv("MINIO_ACCESS_KEY")
-        self.secret_key = os.getenv("MINIO_SECRET_KEY")
-        self.bucket_name = os.getenv("MINIO_BUCKET_NAME")
-        self.secure = os.getenv("MINIO_SECURE").lower() == "true"
-
-        self.client = Minio(
-            endpoint=self.endpoint,
-            access_key=self.access_key,
-            secret_key=self.secret_key,
-            secure=self.secure,
-        )
-        self._ensure_bucket_exists()
-
-
-    def _ensure_bucket_exists(self) -> None:
-        try:
-            if not self.client.bucket_exists(self.bucket_name):
-                self.client.make_bucket(self.bucket_name)
-        except Exception:
-            pass
-
-
-    def upload_file_stream(self, upload_file: UploadFile) -> str:
-        """Загружает файл в бакет MinIO и возвращает сгенерированное имя объекта"""
-        file_ext = Path(upload_file.filename or "").suffix.lower()
-        unique_object_name = f"reviews/{uuid.uuid4()}{file_ext}"
-
-        file_size = upload_file.size or 0
-        if file_size > 0:
-            FileValidator.validate_file_size(file_size)
-
-        upload_file.file.seek(0)
-
-        self.client.put_object(
-            bucket_name=self.bucket_name,
-            object_name=unique_object_name,
-            data=upload_file.file,
-            length=file_size if file_size > 0 else -1,
-            part_size=10 * 1024 * 1024 if file_size <= 0 else 0,
-            content_type=upload_file.content_type,
-        )
-        return unique_object_name
-
-
-    def remove_object(self, object_name: str) -> None:
-        """Удаляет файл из MinIO при сбое в БД."""
-        try:
-            self.client.remove_object(self.bucket_name, object_name)
-        except Exception:
-            pass
-
-
-
 class FileRepositorySubsystem:
-    """Репозиторий методанных в PostgreSql"""
+    """Репозиторий метаданных в PostgreSql"""
     def  __init__(self, db: AsyncSession):
         self.db = db
 
@@ -140,10 +50,10 @@ class FileRepositorySubsystem:
 
 
 
-class FileFacade:
+class FileReviewFacade:
     def __init__(self, db: AsyncSession):
-        self.validator = FileValidator()
-        self.storage = MinioStorageSubSystem()
+        self.validator = FileValidatorReview
+        self.storage = MinioStorageSubSystem(file_validator=FileValidatorReview)
         self.repository = FileRepositorySubsystem(db)
 
 

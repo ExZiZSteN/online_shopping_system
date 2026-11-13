@@ -9,4 +9,5 @@ class FileOut(BaseModel):
     id: uuid.UUID
     owner_id: uuid.UUID
     filename: str
+    url: str
     created_at: datetime
