@@ -8,14 +8,14 @@ class VariantCreateSchema(BaseModel):
     size: str = Field(..., max_length=4)
     color: str = Field(..., max_length=25)
     stock_quantity: int = Field(0, ge=0)
-    price: float= Field(..., gt=0)
+    price: int = Field(..., gt=0)
 
 
 class ProductCreateSchema(BaseModel):
     category_id: int
     title: str = Field(..., max_length=100)
     description: str = Field(..., max_length=300)
-    price: float = Field(..., gt=0)
+    price: int = Field(..., gt=0)
     stock_quantity: int = Field(0, ge=0)
     variants: Optional[List[VariantCreateSchema]] = None
 
@@ -29,7 +29,7 @@ class ProductVariantOut(BaseModel):
     size: int
     color: str
     stock_quantity: int
-    price: float
+    price: int
 
 
 class ProductOut(BaseModel):
@@ -39,7 +39,7 @@ class ProductOut(BaseModel):
     seller_id: int
     category_id: int
     description: str
-    price: float
+    price: int
     stock_quantity: int
     is_active: bool
     variants: List[ProductVariantOut] = []

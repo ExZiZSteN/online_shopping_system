@@ -20,15 +20,15 @@ class AuthService:
     def __init__(self, db: AsyncSession):
         self.db = db
         self.password_hasher = PasswordHasher()
-        self.user_service = UserService()
+        self.user_service = UserService(db)
 
 
     async def register(self, data: RegisterRequest):
         '''Регистрация пользователя в системе'''
 
-        existing = self.user_service.get_user_by_email(user_email=data.email)
+        existing = await self.user_service.get_user_by_email(user_email=data.email)
 
-        if existing.scalar_one_or_none():
+        if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Email already registered"
@@ -52,7 +52,7 @@ class AuthService:
 
         user = await self.user_service.get_user_by_email(data.email)
         
-        if not user or not self.password_hasher.verify(plain_password=data.password, hashed_password=user.password):
+        if not user or not self.password_hasher.verify(plain_password=data.password, hashed_password=user.password_hash):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Неверный адрес электронной почты или пароль",
@@ -77,7 +77,7 @@ class AuthService:
 
     async def refresh_tokens(self, refresh_token: str) -> TokenResponse:
 
-        user_id: uuid.UUID = await token_manager.verify_refresh_token(refresh_token)
+        user_id: uuid.UUID = token_manager.verify_refresh_token(refresh_token)
         user = await self.user_service.get_user_by_id(user_id)
         if not user:
             raise HTTPException(

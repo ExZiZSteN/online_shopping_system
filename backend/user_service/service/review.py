@@ -32,6 +32,8 @@ class StandardFeedbackFactory(FeedbackEntityFactory):
             )
 
         cleaned_comment = data.comment.strip() if data.comment else None
+        if cleaned_comment == '':
+            cleaned_comment = None
 
         return Review(
             user_id=user_id,
@@ -42,6 +44,8 @@ class StandardFeedbackFactory(FeedbackEntityFactory):
 
     def create_reply(self, author_id: uuid.UUID, data: ReviewReplyCreate) -> ReviewReply:
         cleaned_comment = data.comment.strip() if data.comment else None
+        if cleaned_comment == '':
+            cleaned_comment = None
         if not cleaned_comment:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

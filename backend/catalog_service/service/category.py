@@ -89,8 +89,8 @@ class CategoryService:
 
         if product.seller_id != current_user_id:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=""
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Вы не можете менять категорию у чужого товара"
             )
 
         product.category_id = new_category_id

@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import SmallInteger, Text, DateTime
-from database import Base
+from user_service.database import Base
 
 
 class Review(Base):

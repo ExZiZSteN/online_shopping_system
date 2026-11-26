@@ -39,6 +39,7 @@ class CheckoutHandler(ABC):
         return handler
 
     async def handle(self, context: CheckoutContext) -> CheckoutContext:
+        await self._process(context)
         if self._next:
             return await self._next.handle(context)
         return context
@@ -86,7 +87,7 @@ class PriceCalculationHandler(CheckoutHandler):
                 OrderItem(
                     product_id=item.product_id,
                     quantity=item.quantity,
-                    price=product["price"],
+                    price_at_purchase=product["price"],
                 )
             )
         context.total_price = total
@@ -122,7 +123,7 @@ class OrderState(ABC):
         pass
 
     @abstractmethod
-    def ship(self, order: Order):
+    def refund(self, order: Order):
         pass
 
 
@@ -132,8 +133,8 @@ class CreatedOrderState(OrderState):
         order.payment_status = PaymentStatus.PAID
 
     def confirm(self, order: Order):
-        order.status = OrderStatus.CONFIRMED
-
+        raise HTTPException(status_code=400, detail="Нельзя подтвердить неоплаченный заказ")
+    
     def cancel(self, order: Order):
         order.status = OrderStatus.CANCELLED
         order.payment_status = PaymentStatus.CANCELED
@@ -199,7 +200,7 @@ class OrderService:
         self.db = db
 
     def _get_state(self, order: Order) -> OrderState:
-        return STATE_MAP.get(order.status, TerminalOrderState())
+        return STATE_MAP.get(order.status.value, TerminalOrderState())
 
     async def checkout(self, user_id: uuid.UUID) -> Order:
         h1 = CartNotEmptyHandler()
@@ -254,7 +255,7 @@ class OrderService:
         self._get_state(order).pay(order)
 
         transaction = PaymentTransaction(
-            order=order.id,
+            order=order,
             external_transaction_id=f"ext_{uuid.uuid4().hex[:16]}",
             currency=currency,
             price=order.total_price,

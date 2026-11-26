@@ -48,14 +48,14 @@ class Order(Base):
         default=PaymentStatus.PENDING
     )
 
-    items = Mapped[List["OrderItem"]] = relationship(
+    items: Mapped[List["OrderItem"]] = relationship(
         "OrderItem",
         back_populates="order",
         cascade="all, delete-orphan",
         lazy="selectin",
     )
 
-    transactions = Mapped[List["PaymentTransaction"]] = relationship(
+    transactions: Mapped[List["PaymentTransaction"]] = relationship(
         "PaymentTransaction",
         back_populates="order",
         cascade="all, delete-orphan",

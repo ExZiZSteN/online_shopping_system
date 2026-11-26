@@ -85,7 +85,13 @@ class ProductService:
         await self.db.flush()
 
         if data.variants:
+            seen_keys = set()
+            unique_variants = []
             for v_data in data.variants:
+                key = (v_data.article, v_data.size, v_data.color)
+                if key in seen_keys:
+                    continue
+                seen_keys.add(key)
                 variant = ProductVariant(
                     product_id=new_product.id,
                     article=v_data.article,
@@ -94,7 +100,9 @@ class ProductService:
                     stock_quantity=v_data.stock_quantity,
                     price=v_data.price,
                 )
-                self.db.add(variant)
+                unique_variants.append(variant)
+            for v in unique_variants:
+                self.db.add(v)
 
         await self.db.commit()
         await self.db.refresh(new_product)

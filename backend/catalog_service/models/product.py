@@ -19,7 +19,7 @@ class Product(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     seller_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
-    category_id: Mapped[int] = mapped_column(ForeignKey("category.id"), nullable=False)
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"), nullable=False)
     title: Mapped[str] = mapped_column(String(100), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     price: Mapped[float] = mapped_column(Float, nullable=False)
@@ -30,7 +30,7 @@ class Product(Base):
     category: Mapped["Category"] = relationship("Category", back_populates="products")
     variants: Mapped[List["ProductVariant"]] = relationship(
         "ProductVariant",
-        back_populates="products",
+        back_populates="product",
         cascade="all, delete-orphan",
         lazy="selectin"
     )
