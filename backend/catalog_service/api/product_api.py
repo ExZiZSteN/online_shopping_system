@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, status, UploadFile, File as FastA
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from catalog_service.database import get_db
-from catalog_service.schemas.product import ProductCreateSchema, ProductOut
+from catalog_service.schemas.product import ProductCreateSchema, ProductOut, AddReviewRequest
 from catalog_service.service.product import ProductService
 from catalog_service.service.file import ProductFileFacade
 from storage.schemas.file import FileOut
@@ -29,12 +29,13 @@ async def create_product(
 
 @router.get("", response_model=List[ProductOut])
 async def list_products(
+    user_id: Annotated[uuid.UUID, Depends(get_current_user_id)],
     category_id: Optional[int] = Query(None, description="Фильтр по категории"),
     min_price: Optional[float] = Query(None, description="Минимальная цена"),
     max_price: Optional[float] = Query(None, description="Максимальная цена"),
     service: Annotated[ProductService, Depends(get_product_service)] = None,
 ):
-    return await service.list_product(category_id=category_id, min_price=min_price, max_price=max_price)
+    return await service.get_recommendations(user_id=user_id, category_id=category_id, min_price=min_price, max_price=max_price)
 
 
 @router.get("/{product_id}", response_model=ProductOut)
@@ -77,3 +78,12 @@ async def get_product_media(
         file_facade: Annotated[ProductFileFacade, Depends(get_product_file_facade)],
 ):
     return await file_facade.get_product_attachments(product_id)
+
+
+@router.patch("/{product_id}/add_review", status_code=status.HTTP_204_NO_CONTENT)
+async def add_review_to_product(
+    product_id: uuid.UUID,
+    body: AddReviewRequest,
+    service: Annotated[ProductService, Depends(get_product_service)],
+):
+    await service.add_review_to_product(product_id=product_id, review_id=body.review_id)

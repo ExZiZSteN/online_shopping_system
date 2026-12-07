@@ -26,7 +26,7 @@ class ProductVariantOut(BaseModel):
     id: int
     product_id: uuid.UUID
     article: int
-    size: int
+    size: str
     color: str
     stock_quantity: int
     price: int
@@ -36,10 +36,15 @@ class ProductOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    seller_id: int
+    seller_id: uuid.UUID
     category_id: int
     description: str
     price: int
     stock_quantity: int
     is_active: bool
+    review_ids: Optional[List[uuid.UUID]]
     variants: List[ProductVariantOut] = []
+
+
+class AddReviewRequest(BaseModel):
+    review_id: uuid.UUID

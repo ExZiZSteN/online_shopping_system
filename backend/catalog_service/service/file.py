@@ -85,6 +85,8 @@ class ProductFileFacade:
 
         saved_object_name = self.storage.upload_file_stream(upload_file, subfolder="products")
 
+        file_url = self.storage.get_file_url(saved_object_name)
+
         try:
             db_file = await self.repository.save_file_record(
                 owner_id=owner_id,
@@ -97,6 +99,7 @@ class ProductFileFacade:
 
         return FileOut(
             id=db_file.id,
+            url=file_url,
             owner_id=db_file.owner_id,
             filename=db_file.filename,
             created_at=db_file.created_at,
@@ -108,9 +111,12 @@ class ProductFileFacade:
         return [
             FileOut(
                 id=file.id,
+                url=self.storage.get_file_url(file.filename),
                 owner_id=file.owner_id,
                 filename=file.filename,
                 created_at=file.created_at,
             )
             for file in files
         ]
+
+    

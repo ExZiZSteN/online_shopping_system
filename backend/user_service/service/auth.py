@@ -20,7 +20,7 @@ class AuthService:
     def __init__(self, db: AsyncSession):
         self.db = db
         self.password_hasher = PasswordHasher()
-        self.user_service = UserService(db)
+        self.user_service = UserService(db=db)
 
 
     async def register(self, data: RegisterRequest):

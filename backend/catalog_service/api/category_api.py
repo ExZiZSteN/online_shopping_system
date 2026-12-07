@@ -40,6 +40,7 @@ async def delete_category(
 ):
     await service.delete_category(category_id)
 
+
 @router.patch("/products/{product_id}/category", response_model=ProductOut)
 async def update_product_category(
     product_id: uuid.UUID,

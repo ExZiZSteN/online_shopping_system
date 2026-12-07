@@ -28,4 +28,5 @@ class UserOut(BaseModel):
     id: uuid.UUID
     name: str
     email: EmailStr
+    balance: int
     created_at: datetime

@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Optional, Type
 from fastapi import UploadFile
 from minio import Minio
-from file_validator import FileValidatorInterface
+from storage.file_validator import FileValidatorInterface
 
 
 class MinioStorageSubSystem:
@@ -66,3 +66,7 @@ class MinioStorageSubSystem:
             self.client.remove_object(self.bucket_name, object_name)
         except Exception:
             pass
+
+
+    def get_file_url(self, object_name: str) -> str:
+        return f"{'https' if self.secure else 'http'}://{self.endpoint}/{self.bucket_name}/{object_name}"

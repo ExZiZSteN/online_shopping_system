@@ -16,7 +16,7 @@ class CategoryService:
 
     def __init__(self, db: AsyncSession):
         self.db = db
-        self.product_service = ProductService(db)
+        self.product_service = ProductService(db=db)
 
     
     async def get_all_categories(self) -> List[Category]:
@@ -57,7 +57,8 @@ class CategoryService:
 
         stmt_products = select(Product).where(Product.category_id == category_id)
         res_product= await self.db.execute(stmt_products)
-        if res_product.scalar_one_or_none():
+        print(list(res_product.scalars().all()))
+        if list(res_product.scalars().all()) != []:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Нельзя удалить категорию, к которой привязаны товары."

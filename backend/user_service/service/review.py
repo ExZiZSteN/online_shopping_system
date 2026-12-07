@@ -1,7 +1,7 @@
 import uuid
 from abc import ABC, abstractmethod
 from typing import List, Optional
-
+import httpx
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -59,7 +59,6 @@ class StandardFeedbackFactory(FeedbackEntityFactory):
 
 
 class ReviewService:
-
     def __init__(
         self,
         db: AsyncSession,
@@ -89,8 +88,14 @@ class ReviewService:
 
     async def add_review(self, user_id: uuid.UUID, data: ReviewCreate) -> Review:
         review = self.factory.create_review(user_id=user_id, data=data)
-
         self.db.add(review)
+        await self.db.flush()
+        async with httpx.AsyncClient() as client:
+            response = await client.patch(f"http://catalog-service:8000/products/{data.product_id}/add_review", json={"review_id": str(review.id)})
+            if response.is_error:
+                print('Catalog error', response.status_code, response.text)
+            response.raise_for_status()
+
         await self.db.commit()
         await self.db.refresh(review)
         return review

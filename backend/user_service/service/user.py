@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from user_service.database import get_db
 from user_service.models.user import User
-from backend.security.token import token_manager
+from security.token import token_manager
 
 security = HTTPBearer(auto_error=False)
 
@@ -55,3 +55,4 @@ async def get_current_user(
     if user is None:
         raise credentials_exception
     return user
+

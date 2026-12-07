@@ -19,6 +19,6 @@ class PaymentTransaction(Base):
     external_transaction_id: Mapped[str] = mapped_column(String(100), nullable=False)
     currency: Mapped[str] = mapped_column(String(20), default="RUB", nullable=False)
     price: Mapped[float] = mapped_column(Float, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now(timezone.utc))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.now(timezone.utc))
 
     order: Mapped["Order"] = relationship("Order", back_populates="transactions")

@@ -8,7 +8,7 @@ import user_service.models.review_replies
 import user_service.models.reviews
 
 @asynccontextmanager
-async def lifespan():
+async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield
