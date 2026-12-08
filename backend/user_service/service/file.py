@@ -9,9 +9,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from storage.file_validator import FileValidatorReview
 from storage.minio import MinioStorageSubSystem
+from storage.schemas.file import FileOut
 from user_service.models.file import File
 from user_service.models.reviews import Review
-
 
 class FileRepositorySubsystem:
     """Репозиторий метаданных в PostgreSql"""
@@ -52,7 +52,7 @@ class FileRepositorySubsystem:
 
 class FileReviewFacade:
     def __init__(self, db: AsyncSession):
-        self.validator = FileValidatorReview
+        self.validator = FileValidatorReview()
         self.storage = MinioStorageSubSystem(file_validator=FileValidatorReview)
         self.repository = FileRepositorySubsystem(db)
 
@@ -74,25 +74,45 @@ class FileReviewFacade:
             )
 
         current_count = await self.repository.count_review_files(review_id)
-        if current_count >= self.validator.MAX_FILES_PER_REVIEW:
+        if current_count >= self.validator.MAX_FILES:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"К отзыву нельзхя прикрепить больше {self.validator.MAX_FILES_PER_REVIEW} фото/видео",
+                detail=f"К отзыву нельзхя прикрепить больше {self.validator.MAX_FILES} фото/видео",
             )
 
         self.validator.validate_media_type(upload_file)
 
         saved_object_name = self.storage.upload_file_stream(upload_file)
+        file_url = self.storage.get_file_url(saved_object_name)
 
         try:
-            return await self.repository.save_file_record(
+            db_file = await self.repository.save_file_record(
                 owner_id=owner_id,
+                review_id=review.id,
                 filename=saved_object_name,
-                review_id=review_id,
             )
         except Exception:
             self.storage.remove_object(saved_object_name)
             raise
 
-    async def get_review_attachments(self, review_id: uuid.UUID) -> List[File]:
-        return await self.repository.get_review_files(review_id)
+        return FileOut(
+            id=db_file.id,
+            url=file_url,
+            owner_id=db_file.owner_id,
+            filename=db_file.filename,
+            created_at=db_file.created_at,
+        )
+
+    async def get_review_attachments(self, review_id: uuid.UUID) -> List[FileOut]:
+        files = await self.repository.get_review_files(review_id)
+
+        return [
+            FileOut(
+                id=file.id,
+                owner_id=file.owner_id,
+                url=self.storage.get_file_url(file),
+                filename=file.filename,
+                created_at=file.created_at,
+            )
+            for file in files
+        ]

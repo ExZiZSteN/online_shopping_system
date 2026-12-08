@@ -126,6 +126,13 @@ class OrderState(ABC):
     def refund(self, order: Order):
         pass
 
+    @abstractmethod
+    def ship(self, order: Order):
+        pass
+
+    @abstractmethod
+    def deliver(self, order: Order):
+        pass
 
 class CreatedOrderState(OrderState):
     def pay(self, order: Order):
@@ -133,15 +140,20 @@ class CreatedOrderState(OrderState):
         order.payment_status = PaymentStatus.PAID
 
     def confirm(self, order: Order):
-        raise HTTPException(status_code=400, detail="Нельзя подтвердить неоплаченный заказ")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нельзя подтвердить неоплаченный заказ")
     
     def cancel(self, order: Order):
         order.status = OrderStatus.CANCELLED
-        order.payment_status = PaymentStatus.CANCELED
+        order.payment_status = PaymentStatus.CANCELLED
 
     def refund(self, order: Order) -> None:
-        raise HTTPException(status_code=400, detail="Нельзя вернуть средства за неоплаченный заказ")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нельзя вернуть средства за неоплаченный заказ")
 
+    def ship(self, order: Order):
+        order.status = OrderStatus.SHIPPED
+
+    def deliver(self, order: Order):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нельзя доаствить неотправленный заказ")
 
 class PaidOrderState(OrderState):
     def pay(self, order: Order) -> None:
@@ -158,6 +170,18 @@ class PaidOrderState(OrderState):
         order.status = OrderStatus.REFUNDED
         order.payment_status = PaymentStatus.REFUNDED
 
+    def ship(self, order: Order):
+        if (order.status != OrderStatus.SHIPPED):
+            order.status = OrderStatus.SHIPPED
+        else:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Заказ уже в статусе {order.status}")
+
+    def deliver(self, order: Order):
+        if (order.status == OrderStatus.SHIPPED):
+            order.status = OrderStatus.DELIVERED
+        else:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нельзя доствить неотправленный заказ")
+
 class ConfirmedOrderState(OrderState):
     def pay(self, order: Order) -> None:
         raise HTTPException(status_code=400, detail="Заказ уже оплачен")
@@ -172,6 +196,13 @@ class ConfirmedOrderState(OrderState):
         order.status = OrderStatus.REFUNDED
         order.payment_status = PaymentStatus.REFUNDED
 
+    def ship(self, order: Order):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже доставлен")
+
+    def deliver(self, order: Order):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже доставлен")
+
+
 class TerminalOrderState(OrderState):
     def pay(self, order: Order) -> None:
         raise HTTPException(status_code=400, detail=f"Операция недоступна в статусе {order.status}")
@@ -185,13 +216,72 @@ class TerminalOrderState(OrderState):
     def refund(self, order: Order) -> None:
         raise HTTPException(status_code=400, detail=f"Возврат недоступен в статусе {order.status}")
 
+    def ship(self, order: Order):
+        raise HTTPException(status_code=400, detail=f"Операция недоступна  в статусе {order.status}")
+
+    def deliver(self, order: Order):
+        raise HTTPException(status_code=400, detail=f"Операция недоступна в статусе {order.status}")
+
+
+class ShippedOrderState(OrderState):
+    def pay(self, order: Order):
+        order.payment_status = PaymentStatus.PAID
+
+    def confirm(self, order: Order):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ может подтвердить только продовец")
+
+    def cancel(self, order: Order):
+        order.status = OrderStatus.CANCELLED
+        order.payment_status = (PaymentStatus.CANCELLED if order.pow == PaymentStatus.PAID else PaymentStatus.CANCELLED)
+        
+    def refund(self, order: Order):
+        if order.payment_status == PaymentStatus.PAID:
+            order.status = OrderStatus.REFUNDED
+            order.payment_status = PaymentStatus.REFUNDED
+        else:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нельзя вернуть средства за неоплаченный заказ")
+
+    def ship(self, order: Order):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже отправлен")
+
+    def deliver(self, order: Order):
+        order.status = OrderStatus.DELIVERED
+
+
+class DeliveredOrderState(OrderState):
+    def pay(self, order: Order):
+        if order.payment_status == PaymentStatus.PAID:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже оплачен")
+        order.payment_status = PaymentStatus.PAID
+    
+    def confirm(self, order: Order) -> None:
+        order.status = OrderStatus.CONFIRMED
+        
+    def cancel(self, order: Order) -> None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нельзя отменить доставленный заказ, оформите возврат")
+
+    def refund(self, order: Order) -> None:
+        if order.payment_status != PaymentStatus.PAID:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нельзя вернуть средства за неоплаченный заказ")
+        order.status = OrderStatus.REFUNDED
+        order.payment_status = PaymentStatus.REFUNDED
+
+    def ship(self, order: Order) -> None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже доставлен")
+
+    def deliver(self, order: Order) -> None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Заказ уже отмечен как доставленный")
+
 
 STATE_MAP: Dict[str, OrderState] = {
-    "CREATED": CreatedOrderState(),
-    "PAID": PaidOrderState(),
-    "CONFIRMED": ConfirmedOrderState(),
-    "CANCELLED": TerminalOrderState(),
-    "REFUNDED": TerminalOrderState(),
+    "Создан": CreatedOrderState(),
+    "Отправлен": ShippedOrderState(),
+    "Доставлен": DeliveredOrderState(),
+    "Оплачен": PaidOrderState(),
+    "Подтвержден": ConfirmedOrderState(),
+    "Отменен": TerminalOrderState(),
+    "Возвращен": TerminalOrderState(),
+    
 }
 
 
@@ -246,6 +336,20 @@ class OrderService:
     async def refund_order(self, order_id: uuid.UUID, user_id: uuid.UUID) -> Order:
         order = await self.get_order_by_id(order_id, user_id=user_id)
         self._get_state(order).refund(order)
+        await self.db.commit()
+        await self.db.refresh(order)
+        return order
+
+    async def ship_order(self, order_id: uuid.UUID) -> Order:
+        order = await self.get_order_by_id(order_id)
+        self._get_state(order).ship(order)
+        await self.db.commit()
+        await self.db.refresh(order)
+        return order
+
+    async def deliver_order(self, order_id: uuid.UUID) -> Order:
+        order = await self.get_order_by_id(order_id)
+        self._get_state(order).deliver(order)
         await self.db.commit()
         await self.db.refresh(order)
         return order

@@ -57,10 +57,26 @@ async def cancel_order(
     return await service.cancel_order(order_id=order_id, user_id=user_id)
 
 
-@router.post("/{order_id}/refund", response_model=OrderOut)
+@router.patch("/{order_id}/refund", response_model=OrderOut)
 async def refund_order(
     order_id: uuid.UUID,
     user_id: Annotated[uuid.UUID, Depends(get_current_user_id)],
     service: Annotated[OrderService, Depends(get_order_service)],
 ):
     return await service.refund_order(order_id=order_id, user_id=user_id)
+
+
+@router.patch("/{order_id}/ship", response_model=OrderOut)
+async def ship_order(
+    order_id: uuid.UUID,
+    service: Annotated[OrderService, Depends(get_order_service)],
+):
+    return await service.ship_order(order_id=order_id)
+
+
+@router.patch("/{order_id}/deliver", response_model=OrderOut)
+async def deliver_order(
+    order_id: uuid.UUID,
+    service: Annotated[OrderService, Depends(get_order_service)],
+):
+    return await service.deliver_order(order_id=order_id)
